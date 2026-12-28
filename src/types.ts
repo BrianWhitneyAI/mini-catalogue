@@ -9,7 +9,7 @@ export interface MiniFields {
   printed: number
   painted: number
   links: string[]
-  /** Cover first. MyMiniFactory image addresses, or data URLs for the user's own pictures. */
+  /** Cover first. Web addresses, or data URLs for the user's own pictures. */
   images: string[]
 }
 

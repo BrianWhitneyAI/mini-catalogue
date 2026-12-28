@@ -11,6 +11,7 @@ Open a catalogue file or start a new one. In Chrome and Edge on a computer, chan
 A mini can have several images; the cover is the one shown in the catalogue. In the add/edit form:
 
 - Paste a MyMiniFactory object link and click "Get images" to add every picture from that listing. This needs a MyMiniFactory API key, entered with the API key button. The key is kept in your browser and only sent to MyMiniFactory. The images are linked, not copied.
+- Enter the web address of any other picture. It is linked, not copied.
 - Paste or upload your own pictures. These are shrunk and stored in the catalogue file.
 
 ## Develop

@@ -1,5 +1,5 @@
-import { CREATURE_TYPES } from './constants'
-import type { Catalogue, Mini } from './types'
+import { CREATURE_TYPES, syncStatus } from './constants'
+import type { Catalogue } from './types'
 
 export const canSaveToFile = 'showOpenFilePicker' in window
 
@@ -12,16 +12,13 @@ const serialize = (catalogue: Catalogue) => JSON.stringify(catalogue, null, 2)
 export const emptyCatalogue = () => serialize({ creatureTypes: CREATURE_TYPES, minis: [] })
 
 function parse(text: string): Catalogue {
-  let content: Partial<Catalogue> | Mini[] | null = null
+  let content: Partial<Catalogue> | null = null
   try {
     content = JSON.parse(text)
   } catch {
     // Reported below, like any other file that is not a catalogue
   }
-  // Older files are just a list of minis
-  const { creatureTypes = CREATURE_TYPES, minis } = Array.isArray(content)
-    ? { minis: content }
-    : (content ?? {})
+  const { creatureTypes, minis } = content ?? {}
   const isCatalogue =
     Array.isArray(creatureTypes) &&
     Array.isArray(minis) &&
@@ -35,7 +32,7 @@ function parse(text: string): Catalogue {
   if (!isCatalogue) throw new Error('That file is not a mini catalogue')
   return {
     creatureTypes: [...new Set([...creatureTypes, ...minis.map((mini) => mini.type)])],
-    minis
+    minis: minis.map(syncStatus)
   }
 }
 
