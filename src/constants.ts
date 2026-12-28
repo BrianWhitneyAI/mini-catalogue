@@ -37,13 +37,26 @@ export function formatCr(cr: number | null): string {
   return cr > 0 && cr < 1 ? `CR 1/${1 / cr}` : `CR ${cr}`
 }
 
-/** Marking a mini printed or painted means the whole needed quantity is done. */
+/** Sets the counts to match a chosen status. Partial counts are kept if the status allows them. */
 export function applyStatus<T extends MiniFields>(mini: T, status: Status): T {
-  const { needed, printed, painted } = mini
-  return {
-    ...mini,
-    status,
-    printed: status === 'printed' || status === 'painted' ? Math.max(printed, needed) : printed,
-    painted: status === 'painted' ? Math.max(painted, needed) : painted
+  const { needed } = mini
+  const printed = Math.max(mini.printed, needed)
+  const painted = Math.max(mini.painted, needed)
+  if (status === 'painted') return { ...mini, status, printed, painted }
+  if (status === 'printed') {
+    return { ...mini, status, printed, painted: mini.painted < needed ? mini.painted : 0 }
   }
+  if (status === 'stl' && mini.printed < needed && mini.painted < needed) return { ...mini, status }
+  return { ...mini, status, printed: 0, painted: 0 }
+}
+
+/** Sets the status to match the counts. */
+export function syncStatus<T extends MiniFields>(mini: T): T {
+  const { needed, printed, painted } = mini
+  // The needed box is briefly empty while someone types a new number
+  if (needed < 1) return mini
+  if (painted >= needed) return { ...mini, status: 'painted' }
+  if (printed >= needed) return { ...mini, status: 'printed' }
+  const isMissing = mini.status === 'missing' && printed === 0 && painted === 0
+  return { ...mini, status: isMissing ? 'missing' : 'stl' }
 }

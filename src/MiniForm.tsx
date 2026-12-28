@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
-import { CHALLENGE_RATINGS, STATUSES, applyStatus, formatCr } from './constants'
+import { CHALLENGE_RATINGS, STATUSES, applyStatus, formatCr, syncStatus } from './constants'
 import monsters from './monsters.json'
 import { findImages } from './myminifactory'
 import type { Mini, MiniFields, Status } from './types'
@@ -36,6 +36,7 @@ export default function MiniForm({
     images: mini?.images ?? []
   })
   const [addingType, setAddingType] = useState(false)
+  const [imageLink, setImageLink] = useState('')
   const [selected, setSelected] = useState(0)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -74,6 +75,28 @@ export default function MiniForm({
   const readImages = (files: File[]) =>
     run(async () => addImages(await Promise.all(files.map(shrinkImage))))
 
+  async function checkImageLink() {
+    const link = imageLink.trim().replace(/^http:/i, 'https:')
+    const image = new Image()
+    image.src = link
+    const loaded = await image.decode().then(
+      () => true,
+      () => false
+    )
+    if (!loaded || !/^(https|data):/.test(link)) {
+      throw new Error(
+        'No image could be loaded from that address. Right click the picture and choose Copy Image Address.'
+      )
+    }
+    return link
+  }
+
+  const addImageLink = () =>
+    run(async () => {
+      addImages([await checkImageLink()])
+      setImageLink('')
+    })
+
   function pasteImages(event: ClipboardEvent) {
     const files = [...event.clipboardData.files].filter(({ type }) => type.startsWith('image/'))
     if (files.length === 0) return
@@ -96,14 +119,16 @@ export default function MiniForm({
   function submit(event: FormEvent) {
     event.preventDefault()
     const type = fields.type.trim()
-    run(() =>
-      onSave({
+    run(async () => {
+      const images = imageLink ? [...fields.images, await checkImageLink()] : fields.images
+      await onSave({
         ...fields,
+        images: [...new Set(images)],
         name: fields.name.trim(),
         type: creatureTypes.find((t) => t.toLowerCase() === type.toLowerCase()) ?? type,
         links: fields.links.filter((link) => link)
       })
-    )
+    })
   }
 
   const { images } = fields
@@ -168,6 +193,24 @@ export default function MiniForm({
                 }}
               />
             </label>
+            <div className="link-field">
+              <label>
+                Image address
+                <input
+                  type="url"
+                  value={imageLink}
+                  onChange={(e) => setImageLink(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' || !imageLink) return
+                    e.preventDefault()
+                    addImageLink()
+                  }}
+                />
+              </label>
+              <button type="button" disabled={busy || !imageLink} onClick={addImageLink}>
+                Add
+              </button>
+            </div>
           </div>
 
           <div className="fields">
@@ -268,7 +311,9 @@ export default function MiniForm({
                     type="number"
                     min={count === 'needed' ? 1 : 0}
                     value={fields[count]}
-                    onChange={(e) => update({ [count]: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setFields(syncStatus({ ...fields, [count]: Number(e.target.value) }))
+                    }
                     required
                   />
                 </label>
