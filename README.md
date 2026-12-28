@@ -2,25 +2,26 @@
 
 Track 3D printed D&D minis by creature type, challenge rating, and status (painted, printed, STL owned, not found).
 
-## Run
+It is a static web page with no server. Your catalogue is a JSON file you choose on your own device.
+
+## Use
+
+Open a catalogue file or start a new one. In Chrome and Edge on a computer, changes save straight to that file. Other browsers cannot do that, so use the Download button after making changes.
+
+A mini can have several images; the cover is the one shown in the catalogue. In the add/edit form:
+
+- Paste a MyMiniFactory object link and click "Get images" to add every picture from that listing. This needs a MyMiniFactory API key, entered with the API key button. The key is kept in your browser and only sent to MyMiniFactory. The images are linked, not copied.
+- Paste or upload your own pictures. These are shrunk and stored in the catalogue file.
+
+## Develop
 
 ```
 npm install
-npm start
+npm run dev
 ```
 
-Open http://localhost:5180.
+Pushes to `main` deploy to GitHub Pages.
 
-## Images
-
-A mini can have several images; the cover is the one shown in the catalogue. Add them in the add/edit form:
-
-- Paste a copied image (on MyMiniFactory: right click, Copy Image, then Cmd+V in the form).
-- Upload a file.
-- Paste a MyMiniFactory object link and click "Get images" to add every picture from that listing. This needs an API key: copy `.env.example` to `.env`, set `MMF_API_KEY`, and restart.
-
-## Data
-
-Everything is stored in `data/` (`minis.json` and `images/`). It is gitignored, so back up that folder.
+## Credits
 
 Creature names, types, and CRs in `src/monsters.json` come from the D&D System Reference Documents 5.1 and 5.2 by Wizards of the Coast LLC (CC-BY-4.0), via [Open5e](https://open5e.com).

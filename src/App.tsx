@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { listMinis, updateMini } from './api'
-import { CHALLENGE_RATINGS, CREATURE_TYPES, STATUSES, applyStatus, formatCr } from './constants'
+import ApiKeyForm from './ApiKeyForm'
+import { CHALLENGE_RATINGS, STATUSES, applyStatus, formatCr } from './constants'
+import { canSaveToFile, type Database } from './database'
 import MiniForm from './MiniForm'
-import type { Mini, Status } from './types'
+import Start from './Start'
+import type { Catalogue, Mini, MiniFields, Status } from './types'
 
 type SortKey = 'type' | 'cr' | 'name'
 
@@ -17,7 +19,12 @@ const SORTS: Record<SortKey, (a: Mini, b: Mini) => number> = {
 }
 
 export default function App() {
-  const [minis, setMinis] = useState<Mini[]>()
+  const [database, setDatabase] = useState<Database>()
+  const [{ creatureTypes, minis }, setCatalogue] = useState<Catalogue>({
+    creatureTypes: [],
+    minis: []
+  })
+  const [editingKey, setEditingKey] = useState(false)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<Mini | { type: string }>()
   const [search, setSearch] = useState('')
@@ -26,26 +33,76 @@ export default function App() {
   const [cr, setCr] = useState('')
   const [sort, setSort] = useState<SortKey>('type')
 
-  const refresh = () =>
-    listMinis()
-      .then(setMinis)
-      .catch((err: Error) => setError(err.message))
-
   useEffect(() => {
-    refresh()
-  }, [])
-
-  async function changeStatus(mini: Mini, newStatus: Status) {
-    try {
-      await updateMini(mini.id, applyStatus(mini, newStatus))
-      setError('')
-      await refresh()
-    } catch (err) {
-      setError((err as Error).message)
+    if (!database) return
+    const warnAboutUnsavedChanges = (event: BeforeUnloadEvent) => {
+      if (database.hasUnsavedChanges) event.preventDefault()
     }
+    window.addEventListener('beforeunload', warnAboutUnsavedChanges)
+    return () => window.removeEventListener('beforeunload', warnAboutUnsavedChanges)
+  }, [database])
+
+  if (!database) {
+    return (
+      <Start
+        onOpen={(opened) => {
+          setDatabase(opened)
+          setCatalogue(opened.catalogue)
+        }}
+      />
+    )
   }
 
-  if (!minis) return <p className="empty">{error || 'Loading…'}</p>
+  async function change(update: (catalogue: Catalogue) => Catalogue) {
+    await database!.change(update)
+    setCatalogue(database!.catalogue)
+    setError('')
+  }
+
+  function changeStatus(id: string, newStatus: Status) {
+    change((current) => ({
+      ...current,
+      minis: current.minis.map((mini) => (mini.id === id ? applyStatus(mini, newStatus) : mini))
+    })).catch((err: Error) => setError(err.message))
+  }
+
+  async function saveMini(fields: MiniFields) {
+    const id = editing && 'id' in editing ? editing.id : undefined
+    await change((current) => ({
+      creatureTypes: [...new Set([...current.creatureTypes, fields.type])].sort((a, b) =>
+        a.localeCompare(b)
+      ),
+      minis: id
+        ? current.minis.map((mini) => (mini.id === id ? { id, ...fields } : mini))
+        : [...current.minis, { id: crypto.randomUUID(), ...fields }]
+    }))
+    setEditing(undefined)
+  }
+
+  async function deleteMini(id: string) {
+    await change((current) => ({
+      ...current,
+      minis: current.minis.filter((mini) => mini.id !== id)
+    }))
+    setEditing(undefined)
+  }
+
+  function deleteType(name: string) {
+    const count = minis.filter((mini) => mini.type === name).length
+    if (count > 0) {
+      alert(
+        `${name} still has ${count} ${count === 1 ? 'mini' : 'minis'}. Move or delete them first.`
+      )
+      return
+    }
+    if (!confirm(`Delete the creature type ${name}?`)) return
+    change((current) => ({
+      ...current,
+      creatureTypes: current.creatureTypes.filter((option) => option !== name)
+    }))
+      .then(() => setType(''))
+      .catch((err: Error) => setError(err.message))
+  }
 
   const matching = minis.filter(
     (mini) =>
@@ -58,7 +115,7 @@ export default function App() {
   const groups = new Map<string, Mini[]>()
   if (sort === 'type' && !search && !status && !cr) {
     // Show empty types too, so each one has an add card
-    for (const option of type ? [type] : CREATURE_TYPES) groups.set(option, [])
+    for (const option of type ? [type] : creatureTypes) groups.set(option, [])
   }
   for (const mini of visible) {
     const heading = { type: mini.type, cr: formatCr(mini.cr), name: 'All minis' }[sort]
@@ -69,9 +126,22 @@ export default function App() {
     <>
       <header>
         <h1>Mini Catalogue</h1>
-        <button className="primary" onClick={() => setEditing({ type: '' })}>
-          Add mini
-        </button>
+        <div className="header-actions">
+          {!canSaveToFile && (
+            <button
+              onClick={() => {
+                database.download()
+                setCatalogue({ ...database.catalogue })
+              }}
+            >
+              {database.hasUnsavedChanges ? 'Download changes' : 'Download'}
+            </button>
+          )}
+          <button onClick={() => setEditingKey(true)}>API key</button>
+          <button className="primary" onClick={() => setEditing({ type: '' })}>
+            Add mini
+          </button>
+        </div>
       </header>
 
       <main>
@@ -100,7 +170,7 @@ export default function App() {
             Creature type
             <select value={type} onChange={(e) => setType(e.target.value)}>
               <option value="">Any type</option>
-              {CREATURE_TYPES.map((option) => (
+              {creatureTypes.map((option) => (
                 <option key={option}>{option}</option>
               ))}
             </select>
@@ -144,13 +214,21 @@ export default function App() {
           <section key={heading}>
             <h2>
               {heading} <span>{group.length}</span>
+              {sort === 'type' && (
+                <button
+                  aria-label={`Delete creature type ${heading}`}
+                  onClick={() => deleteType(heading)}
+                >
+                  Delete type
+                </button>
+              )}
             </h2>
             <ul className="grid">
               {group.map((mini) => (
                 <li key={mini.id} className={`card ${mini.status}`}>
                   <button className="open" onClick={() => setEditing(mini)}>
                     {mini.images.length > 0 ? (
-                      <img src={`/images/${mini.images[0]}`} alt="" loading="lazy" />
+                      <img src={mini.images[0]} alt="" loading="lazy" />
                     ) : (
                       <span className="placeholder">No image</span>
                     )}
@@ -169,7 +247,7 @@ export default function App() {
                     <select
                       aria-label={`Status of ${mini.name}`}
                       value={mini.status}
-                      onChange={(e) => changeStatus(mini, e.target.value as Status)}
+                      onChange={(e) => changeStatus(mini.id, e.target.value as Status)}
                     >
                       {STATUSES.map(({ value, label }) => (
                         <option key={value} value={value}>
@@ -205,13 +283,13 @@ export default function App() {
         <MiniForm
           mini={'id' in editing ? editing : undefined}
           defaultType={editing.type}
+          creatureTypes={creatureTypes}
           onClose={() => setEditing(undefined)}
-          onSaved={() => {
-            setEditing(undefined)
-            refresh()
-          }}
+          onSave={saveMini}
+          onDelete={deleteMini}
         />
       )}
+      {editingKey && <ApiKeyForm onClose={() => setEditingKey(false)} />}
     </>
   )
 }

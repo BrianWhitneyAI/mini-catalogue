@@ -97,10 +97,36 @@ header .primary {
   border-color: #fff;
 }
 
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.header-actions button {
+  color: var(--mat);
+}
+
 main {
   max-width: 82.5rem;
   margin: 0 auto;
   padding: 1.25rem 1.25rem 4rem;
+}
+
+.start {
+  display: grid;
+  gap: 1rem;
+  max-width: 28rem;
+  padding-top: 15vh;
+}
+
+.start h1 {
+  font-size: 2.25rem;
+}
+
+.start p {
+  margin: 0;
 }
 
 .statuses {
@@ -188,6 +214,26 @@ section h2 {
   padding-bottom: 0.4rem;
   font-size: 1.5rem;
   border-bottom: 2px solid var(--ink);
+}
+
+section h2 button {
+  float: right;
+  min-height: 0;
+  padding: 0.2rem 0.5rem;
+  font:
+    0.875rem 'Avenir Next',
+    Avenir,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+  background: none;
+  border-color: transparent;
+}
+
+section h2 button:hover {
+  color: var(--painted);
+  border-color: var(--line);
 }
 
 section h2 span {
