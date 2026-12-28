@@ -1,4 +1,5 @@
-import { CREATURE_TYPES, syncStatus } from './constants'
+import { syncStatus } from './constants'
+import { fromTemplate, type Template } from './templates'
 import type { Catalogue } from './types'
 
 export const canSaveToFile = 'showOpenFilePicker' in window
@@ -9,7 +10,7 @@ const FILE_TYPES = [
 
 const serialize = (catalogue: Catalogue) => JSON.stringify(catalogue, null, 2)
 
-export const emptyCatalogue = () => serialize({ creatureTypes: CREATURE_TYPES, minis: [] })
+export const newCatalogue = (template: Template) => serialize(fromTemplate(template))
 
 function parse(text: string): Catalogue {
   let content: Partial<Catalogue> | null = null
@@ -102,13 +103,13 @@ export async function pickFile(): Promise<Database> {
   return openHandle(handle)
 }
 
-export async function createFile(): Promise<Database> {
+export async function createFile(template: Template): Promise<Database> {
   const handle = await window.showSaveFilePicker({
     types: FILE_TYPES,
     suggestedName: 'mini-catalogue.json'
   })
   const writable = await handle.createWritable()
-  await writable.write(emptyCatalogue())
+  await writable.write(newCatalogue(template))
   await writable.close()
   return openHandle(handle)
 }
