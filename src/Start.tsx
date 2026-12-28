@@ -3,14 +3,16 @@ import {
   Database,
   canSaveToFile,
   createFile,
-  emptyCatalogue,
   lastHandle,
+  newCatalogue,
   openHandle,
   pickFile
 } from './database'
+import { TEMPLATES } from './templates'
 
 export default function Start({ onOpen }: { onOpen: (database: Database) => void }) {
   const [last, setLast] = useState<FileSystemFileHandle>()
+  const [template, setTemplate] = useState(TEMPLATES[0])
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -25,6 +27,22 @@ export default function Start({ onOpen }: { onOpen: (database: Database) => void
       if ((err as Error).name !== 'AbortError') setError((err as Error).message)
     }
   }
+
+  const templateSelect = (
+    <label>
+      Template for a new catalogue
+      <select
+        value={template.name}
+        onChange={(e) => setTemplate(TEMPLATES.find(({ name }) => name === e.target.value)!)}
+      >
+        {TEMPLATES.map(({ name, creatures }) => (
+          <option key={name} value={name}>
+            {creatures.length > 0 ? `${name} (${creatures.length} creatures)` : name}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
 
   return (
     <main className="start">
@@ -41,7 +59,8 @@ export default function Start({ onOpen }: { onOpen: (database: Database) => void
             </button>
           )}
           <button onClick={() => open(pickFile)}>Open a catalogue</button>
-          <button onClick={() => open(createFile)}>Start a new catalogue</button>
+          {templateSelect}
+          <button onClick={() => open(() => createFile(template))}>Start a new catalogue</button>
         </>
       ) : (
         <>
@@ -60,7 +79,10 @@ export default function Start({ onOpen }: { onOpen: (database: Database) => void
               }}
             />
           </label>
-          <button onClick={() => onOpen(new Database('mini-catalogue.json', emptyCatalogue()))}>
+          {templateSelect}
+          <button
+            onClick={() => onOpen(new Database('mini-catalogue.json', newCatalogue(template)))}
+          >
             Start a new catalogue
           </button>
         </>
