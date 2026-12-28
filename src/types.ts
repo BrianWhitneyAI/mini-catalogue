@@ -9,10 +9,15 @@ export interface MiniFields {
   printed: number
   painted: number
   links: string[]
-  /** Filenames in data/images, cover first. New images are sent as http(s) or data URLs. */
+  /** Cover first. MyMiniFactory image addresses, or data URLs for the user's own pictures. */
   images: string[]
 }
 
 export interface Mini extends MiniFields {
   id: string
+}
+
+export interface Catalogue {
+  creatureTypes: string[]
+  minis: Mini[]
 }

@@ -1,17 +1,28 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
-import { createMini, deleteMini, findMmfImages, updateMini } from './api'
-import { CHALLENGE_RATINGS, CREATURE_TYPES, STATUSES, applyStatus, formatCr } from './constants'
+import { CHALLENGE_RATINGS, STATUSES, applyStatus, formatCr } from './constants'
 import monsters from './monsters.json'
+import { findImages } from './myminifactory'
 import type { Mini, MiniFields, Status } from './types'
+
+const NEW_TYPE = '__new__'
 
 interface Props {
   mini?: Mini
   defaultType: string
+  creatureTypes: string[]
   onClose: () => void
-  onSaved: () => void
+  onSave: (fields: MiniFields) => Promise<void>
+  onDelete: (id: string) => Promise<void>
 }
 
-export default function MiniForm({ mini, defaultType, onClose, onSaved }: Props) {
+export default function MiniForm({
+  mini,
+  defaultType,
+  creatureTypes,
+  onClose,
+  onSave,
+  onDelete
+}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [fields, setFields] = useState<MiniFields>({
     name: mini?.name ?? '',
@@ -24,6 +35,7 @@ export default function MiniForm({ mini, defaultType, onClose, onSaved }: Props)
     links: mini?.links ?? [],
     images: mini?.images ?? []
   })
+  const [addingType, setAddingType] = useState(false)
   const [selected, setSelected] = useState(0)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -43,13 +55,24 @@ export default function MiniForm({ mini, defaultType, onClose, onSaved }: Props)
   const addImages = (images: string[]) =>
     setFields((current) => ({ ...current, images: [...new Set([...current.images, ...images])] }))
 
-  function readImages(files: File[]) {
-    for (const file of files) {
-      const reader = new FileReader()
-      reader.onload = () => addImages([reader.result as string])
-      reader.readAsDataURL(file)
-    }
+  // Pictures are stored inside the catalogue file, so keep them small
+  async function shrinkImage(file: File) {
+    const bitmap = await createImageBitmap(file).catch(() => {
+      throw new Error(`${file.name} is not an image this browser can read`)
+    })
+    const scale = Math.min(1, 720 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    const context = canvas.getContext('2d')!
+    context.fillStyle = 'white'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/jpeg', 0.85)
   }
+
+  const readImages = (files: File[]) =>
+    run(async () => addImages(await Promise.all(files.map(shrinkImage))))
 
   function pasteImages(event: ClipboardEvent) {
     const files = [...event.clipboardData.files].filter(({ type }) => type.startsWith('image/'))
@@ -72,21 +95,20 @@ export default function MiniForm({ mini, defaultType, onClose, onSaved }: Props)
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    run(async () => {
-      const input = {
+    const type = fields.type.trim()
+    run(() =>
+      onSave({
         ...fields,
         name: fields.name.trim(),
+        type: creatureTypes.find((t) => t.toLowerCase() === type.toLowerCase()) ?? type,
         links: fields.links.filter((link) => link)
-      }
-      await (mini ? updateMini(mini.id, input) : createMini(input))
-      onSaved()
-    })
+      })
+    )
   }
 
   const { images } = fields
   const selectedImage = images[selected]
   const otherImages = images.filter((_, index) => index !== selected)
-  const imageUrl = (image: string) => (mini?.images.includes(image) ? `/images/${image}` : image)
 
   function replaceImages(newImages: string[]) {
     update({ images: newImages })
@@ -102,7 +124,7 @@ export default function MiniForm({ mini, defaultType, onClose, onSaved }: Props)
           <div className="image-field">
             {selectedImage ? (
               <>
-                <img src={imageUrl(selectedImage)} alt="Selected image" />
+                <img src={selectedImage} alt="Selected image" />
                 <div className="image-actions">
                   <button
                     type="button"
@@ -129,7 +151,7 @@ export default function MiniForm({ mini, defaultType, onClose, onSaved }: Props)
                     aria-pressed={index === selected}
                     onClick={() => setSelected(index)}
                   >
-                    <img src={imageUrl(image)} alt="" />
+                    <img src={image} alt="" />
                   </button>
                 ))}
               </div>
@@ -165,19 +187,50 @@ export default function MiniForm({ mini, defaultType, onClose, onSaved }: Props)
                 ))}
               </datalist>
             </label>
-            <label>
-              Creature type
-              <select
-                value={fields.type}
-                onChange={(e) => update({ type: e.target.value })}
-                required
-              >
-                <option value="">Choose a type</option>
-                {CREATURE_TYPES.map((type) => (
-                  <option key={type}>{type}</option>
-                ))}
-              </select>
-            </label>
+            {addingType ? (
+              <div className="link-field">
+                <label>
+                  New creature type
+                  <input
+                    value={fields.type}
+                    onChange={(e) => update({ type: e.target.value })}
+                    pattern=".*\S.*"
+                    required
+                    autoFocus
+                  />
+                </label>
+                <button
+                  type="button"
+                  aria-label="Choose an existing type"
+                  title="Choose an existing type"
+                  onClick={() => {
+                    setAddingType(false)
+                    update({ type: defaultType })
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+            ) : (
+              <label>
+                Creature type
+                <select
+                  value={fields.type}
+                  onChange={(e) => {
+                    const isNew = e.target.value === NEW_TYPE
+                    setAddingType(isNew)
+                    update({ type: isNew ? '' : e.target.value })
+                  }}
+                  required
+                >
+                  <option value="">Choose a type</option>
+                  {[...new Set([...creatureTypes, fields.type])].filter(Boolean).map((type) => (
+                    <option key={type}>{type}</option>
+                  ))}
+                  <option value={NEW_TYPE}>Add a new type…</option>
+                </select>
+              </label>
+            )}
             <label>
               Challenge rating
               <select
@@ -238,7 +291,7 @@ export default function MiniForm({ mini, defaultType, onClose, onSaved }: Props)
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => run(async () => addImages(await findMmfImages(link)))}
+                      onClick={() => run(async () => addImages(await findImages(link)))}
                     >
                       Get images
                     </button>
@@ -270,11 +323,7 @@ export default function MiniForm({ mini, defaultType, onClose, onSaved }: Props)
               className="danger"
               disabled={busy}
               onClick={() => {
-                if (!confirm(`Delete ${mini.name}?`)) return
-                run(async () => {
-                  await deleteMini(mini.id)
-                  onSaved()
-                })
+                if (confirm(`Delete ${mini.name}?`)) run(() => onDelete(mini.id))
               }}
             >
               Delete
