@@ -1,0 +1,414 @@
+:root {
+  --bench: #e6e9e6;
+  --surface: #fbfcfa;
+  --ink: #1d2826;
+  --muted: #55625f;
+  --line: #c3cbc7;
+  --mat: #17513f;
+  --mat-line: #2b6a56;
+  --painted: #b8322a;
+  --printed: #7f8a90;
+  --stl: #2a6cab;
+  font-family: 'Avenir Next', Avenir, 'Segoe UI', system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--bench);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-family: 'Avenir Next Condensed', 'Avenir Next', 'Arial Narrow', sans-serif;
+  text-wrap: balance;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+input,
+select {
+  min-height: 2.5rem;
+  padding: 0.4rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+button,
+select {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--stl);
+  outline-offset: 2px;
+}
+
+.primary {
+  color: #fff;
+  font-weight: 600;
+  background: var(--mat);
+  border-color: var(--mat);
+}
+
+/* The header is a hobby cutting mat */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem max(1.25rem, calc((100vw - 80rem) / 2));
+  color: #fff;
+  background-color: var(--mat);
+  background-image:
+    linear-gradient(var(--mat-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--mat-line) 1px, transparent 1px);
+  background-size: 1.5rem 1.5rem;
+}
+
+header h1 {
+  font-size: 2.25rem;
+  line-height: 1;
+}
+
+header .primary {
+  color: var(--mat);
+  background: #fff;
+  border-color: #fff;
+}
+
+main {
+  max-width: 82.5rem;
+  margin: 0 auto;
+  padding: 1.25rem 1.25rem 4rem;
+}
+
+.statuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.statuses button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.statuses button[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.statuses strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
+.dot.painted {
+  background: var(--painted);
+  border-color: var(--painted);
+}
+
+.dot.printed {
+  background: var(--printed);
+  border-color: var(--printed);
+}
+
+.dot.stl {
+  border-color: var(--stl);
+}
+
+.dot.missing {
+  border-style: dashed;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+label input,
+label select {
+  width: 100%;
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.filters label {
+  flex: 1 1 10rem;
+}
+
+.filters .search {
+  flex-grow: 2;
+}
+
+section {
+  margin-top: 2rem;
+}
+
+section h2 {
+  padding-bottom: 0.4rem;
+  font-size: 1.5rem;
+  border-bottom: 2px solid var(--ink);
+}
+
+section h2 span {
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.card.missing {
+  background: transparent;
+  border: 1px dashed var(--muted);
+}
+
+.add-card {
+  width: 100%;
+  height: 100%;
+  min-height: 11.5rem;
+  font-size: 3rem;
+  color: var(--mat);
+  background: none;
+  border: 2px dashed var(--mat);
+  border-radius: 8px;
+}
+
+.add-card:hover {
+  background: var(--surface);
+}
+
+.open {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  padding: 0;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 7px 7px 0 0;
+}
+
+.open:focus-visible {
+  outline-offset: -3px;
+}
+
+.open img,
+.placeholder,
+.image-field img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.placeholder {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  text-align: center;
+  color: var(--muted);
+  background: rgb(29 40 38 / 6%);
+}
+
+.name {
+  padding: 0.6rem 0.75rem 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.75rem 0.5rem;
+  font-size: 0.875rem;
+}
+
+.card-footer select {
+  min-width: 0;
+  padding: 0 0.1rem;
+  background: none;
+  border-color: transparent;
+}
+
+.card-footer select:hover {
+  border-color: var(--line);
+}
+
+.card-footer select {
+  margin-right: auto;
+}
+
+.card-footer a {
+  color: var(--stl);
+  white-space: nowrap;
+}
+
+.empty {
+  padding: 4rem 1rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+.error {
+  color: var(--painted);
+}
+
+dialog {
+  width: min(42rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 0;
+  border-radius: 10px;
+}
+
+dialog::backdrop {
+  background: rgb(29 40 38 / 60%);
+}
+
+.form-body {
+  display: grid;
+  grid-template-columns: 14rem 1fr;
+  gap: 1.5rem;
+  margin: 1.25rem 0;
+}
+
+.image-field,
+.fields {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.image-actions,
+.thumbnails {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.thumbnails {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.thumbnails button {
+  padding: 0;
+  overflow: hidden;
+}
+
+.thumbnails button[aria-pressed='true'] {
+  outline: 3px solid var(--mat);
+}
+
+.thumbnails img {
+  display: block;
+  aspect-ratio: 1;
+}
+
+.link-field {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.link-field label {
+  flex: 1;
+}
+
+.link-field button {
+  white-space: nowrap;
+}
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  text-transform: capitalize;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.danger {
+  margin-right: auto;
+  color: var(--painted);
+}
+
+@media (max-width: 36rem) {
+  .form-body {
+    grid-template-columns: 1fr;
+  }
+
+  .image-field .placeholder,
+  .image-field img {
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+  }
+}
