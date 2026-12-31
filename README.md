@@ -39,6 +39,10 @@ Set how many of a mini you need, and how many are printed and painted. The statu
 
 Choosing a status, in the form or on the card, updates the counts to match.
 
+### Delete several minis
+
+Shift-click cards to select them, then click Delete or press the Delete key. "Select all" selects every card that matches the search and filters. Cards hidden by a search or filter change are deselected.
+
 ### Links and images
 
 A mini can have several links and images. The cover is the image shown in the catalogue. To add images:
@@ -46,6 +50,8 @@ A mini can have several links and images. The cover is the image shown in the ca
 - **From MyMiniFactory:** paste an object link and click "Get images" to add every picture from that listing. This needs a MyMiniFactory API key, entered with the API key button. The key is kept in your browser and only sent to MyMiniFactory.
 - **From another website:** enter the web address of the picture.
 - **From your device:** paste or upload pictures. These are shrunk and stored in the catalogue file.
+
+To remove several images at once, Shift-click their thumbnails in the form, then click Remove or press the Delete key.
 
 Images from MyMiniFactory and other websites are linked, not copied, so they disappear if the site removes them.
 
