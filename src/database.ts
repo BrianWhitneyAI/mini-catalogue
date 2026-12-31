@@ -19,7 +19,8 @@ function parse(text: string): Catalogue {
   } catch {
     // Reported below, like any other file that is not a catalogue
   }
-  const { creatureTypes, minis } = content ?? {}
+  // Files from before the print queue have no plates
+  const { creatureTypes, minis, plates = [] } = content ?? {}
   const isCatalogue =
     Array.isArray(creatureTypes) &&
     Array.isArray(minis) &&
@@ -29,11 +30,14 @@ function parse(text: string): Catalogue {
         Array.isArray(mini.links) &&
         Array.isArray(mini.images) &&
         mini.images.every((image) => /^(https|data):/.test(image))
-    )
+    ) &&
+    Array.isArray(plates) &&
+    plates.every((plate) => typeof plate?.name === 'string' && Array.isArray(plate.items))
   if (!isCatalogue) throw new Error('That file is not a mini catalogue')
   return {
     creatureTypes: [...new Set([...creatureTypes, ...minis.map((mini) => mini.type)])],
-    minis: minis.map(syncStatus)
+    minis: minis.map(syncStatus),
+    plates
   }
 }
 
@@ -94,7 +98,7 @@ export async function openHandle(handle: FileSystemFileHandle): Promise<Database
   }
   const file = await handle.getFile()
   const database = new Database(file.name, await file.text(), handle)
-  await rememberHandle(handle)
+  await saveHandle('last', handle)
   return database
 }
 
@@ -131,8 +135,8 @@ function withHandleStore<T>(
   })
 }
 
-const rememberHandle = (handle: FileSystemFileHandle) =>
-  withHandleStore('readwrite', (store) => store.put(handle, 'last'))
+export const saveHandle = (key: string, handle: FileSystemFileHandle) =>
+  withHandleStore('readwrite', (store) => store.put(handle, key))
 
-export const lastHandle = (): Promise<FileSystemFileHandle | undefined> =>
-  withHandleStore('readonly', (store) => store.get('last'))
+export const getHandle = (key: string): Promise<FileSystemFileHandle | undefined> =>
+  withHandleStore('readonly', (store) => store.get(key))

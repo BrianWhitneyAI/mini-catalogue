@@ -22,5 +22,6 @@ export const fromTemplate = ({ creatures }: Template): Catalogue => ({
     painted: 0,
     links: [],
     images: []
-  }))
+  })),
+  plates: []
 })

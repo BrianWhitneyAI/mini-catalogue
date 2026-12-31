@@ -17,6 +17,7 @@ interface Props {
   mini?: Mini
   defaultType: string
   creatureTypes: string[]
+  deleteWarning: string
   onClose: () => void
   onSave: (fields: MiniFields) => Promise<void>
   onDelete: (id: string) => Promise<void>
@@ -26,6 +27,7 @@ export default function MiniForm({
   mini,
   defaultType,
   creatureTypes,
+  deleteWarning,
   onClose,
   onSave,
   onDelete
@@ -412,7 +414,7 @@ export default function MiniForm({
               className="danger"
               disabled={busy}
               onClick={() => {
-                if (confirm(`Delete ${mini.name}?`)) run(() => onDelete(mini.id))
+                if (confirm(`Delete ${mini.name}?${deleteWarning}`)) run(() => onDelete(mini.id))
               }}
             >
               Delete

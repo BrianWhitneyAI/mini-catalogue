@@ -3,6 +3,7 @@ import ApiKeyForm from './ApiKeyForm'
 import { CHALLENGE_RATINGS, STATUSES, applyStatus, formatCr, isDeleteKey } from './constants'
 import { canSaveToFile, type Database } from './database'
 import MiniForm from './MiniForm'
+import PrintQueue from './PrintQueue'
 import Start from './Start'
 import type { Catalogue, Mini, MiniFields, Status } from './types'
 
@@ -20,10 +21,12 @@ const SORTS: Record<SortKey, (a: Mini, b: Mini) => number> = {
 
 export default function App() {
   const [database, setDatabase] = useState<Database>()
-  const [{ creatureTypes, minis }, setCatalogue] = useState<Catalogue>({
+  const [{ creatureTypes, minis, plates }, setCatalogue] = useState<Catalogue>({
     creatureTypes: [],
-    minis: []
+    minis: [],
+    plates: []
   })
+  const [showingQueue, setShowingQueue] = useState(false)
   const [editingKey, setEditingKey] = useState(false)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<Mini | { type: string }>()
@@ -79,6 +82,7 @@ export default function App() {
   async function saveMini(fields: MiniFields) {
     const id = editing && 'id' in editing ? editing.id : undefined
     await change((current) => ({
+      ...current,
       creatureTypes: [...new Set([...current.creatureTypes, fields.type])].sort((a, b) =>
         a.localeCompare(b)
       ),
@@ -89,23 +93,35 @@ export default function App() {
     setEditing(undefined)
   }
 
-  async function deleteMini(id: string) {
-    await change((current) => ({
+  const deleteMinis = (ids: Set<string>) =>
+    change((current) => ({
       ...current,
-      minis: current.minis.filter((mini) => mini.id !== id)
+      minis: current.minis.filter((mini) => !ids.has(mini.id)),
+      plates: current.plates.map((plate) =>
+        plate.completed
+          ? plate
+          : { ...plate, items: plate.items.filter((item) => !ids.has(item.miniId)) }
+      )
     }))
+
+  function queueWarning(ids: Set<string>) {
+    const names = plates
+      .filter((plate) => !plate.completed && plate.items.some((item) => ids.has(item.miniId)))
+      .map((plate) => plate.name)
+    if (names.length === 0) return ''
+    return ` This also removes ${ids.size === 1 ? 'it' : 'them'} from the print queue: ${names.join(', ')}.`
+  }
+
+  async function deleteMini(id: string) {
+    await deleteMinis(new Set([id]))
     setEditing(undefined)
   }
 
   function deleteSelected() {
     const count = selectedIds.size
-    if (!confirm(`Are you sure you want to delete ${count} ${count === 1 ? 'mini' : 'minis'}?`)) {
-      return
-    }
-    change((current) => ({
-      ...current,
-      minis: current.minis.filter((mini) => !selectedIds.has(mini.id))
-    }))
+    const question = `Are you sure you want to delete ${count} ${count === 1 ? 'mini' : 'minis'}?`
+    if (!confirm(question + queueWarning(selectedIds))) return
+    deleteMinis(selectedIds)
       .then(() => setSelectedIds(new Set()))
       .catch((err: Error) => setError(err.message))
   }
@@ -177,154 +193,166 @@ export default function App() {
               </button>
             )}
             <button onClick={() => setEditingKey(true)}>API key</button>
-            <button className="primary" onClick={() => setEditing({ type: '' })}>
-              Add mini
+            <button onClick={() => setShowingQueue(!showingQueue)}>
+              {showingQueue ? 'Catalogue' : 'Print queue'}
             </button>
+            {!showingQueue && (
+              <button className="primary" onClick={() => setEditing({ type: '' })}>
+                Add mini
+              </button>
+            )}
           </div>
         )}
       </header>
 
       <main>
-        <div className="statuses" role="group" aria-label="Filter by status">
-          <button aria-pressed={!status} onClick={() => setStatus(undefined)}>
-            <strong>{matching.length}</strong> All
-          </button>
-          {STATUSES.map(({ value, label }) => (
-            <button
-              key={value}
-              aria-pressed={status === value}
-              onClick={() => setStatus(status === value ? undefined : value)}
-            >
-              <strong>{matching.filter((mini) => mini.status === value).length}</strong>
-              <span className={`dot ${value}`} /> {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="filters">
-          <label className="search">
-            Search
-            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
-          </label>
-          <label>
-            Creature type
-            <select value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="">Any type</option>
-              {creatureTypes.map((option) => (
-                <option key={option}>{option}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Challenge rating
-            <select value={cr} onChange={(e) => setCr(e.target.value)}>
-              <option value="">Any CR</option>
-              {CHALLENGE_RATINGS.map((option) => (
-                <option key={option} value={option}>
-                  {formatCr(option)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Sort by
-            <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-              <option value="type">Creature type</option>
-              <option value="cr">Challenge rating</option>
-              <option value="name">Name</option>
-            </select>
-          </label>
-        </div>
-
         {error && (
           <p className="error" role="alert">
             {error}
           </p>
         )}
 
-        {groups.size === 0 && (
-          <p className="empty">
-            {minis.length === 0
-              ? 'No minis yet. Add your first one, including any you still need to find.'
-              : 'No minis match these filters.'}
-          </p>
-        )}
-
-        {[...groups].map(([heading, group]) => (
-          <section key={heading}>
-            <h2>
-              {heading} <span>{group.length}</span>
-              {sort === 'type' && (
+        {showingQueue ? (
+          <PrintQueue minis={minis} plates={plates} onChange={change} onError={setError} />
+        ) : (
+          <>
+            <div className="statuses" role="group" aria-label="Filter by status">
+              <button aria-pressed={!status} onClick={() => setStatus(undefined)}>
+                <strong>{matching.length}</strong> All
+              </button>
+              {STATUSES.map(({ value, label }) => (
                 <button
-                  aria-label={`Delete creature type ${heading}`}
-                  onClick={() => deleteType(heading)}
+                  key={value}
+                  aria-pressed={status === value}
+                  onClick={() => setStatus(status === value ? undefined : value)}
                 >
-                  Delete type
+                  <strong>{matching.filter((mini) => mini.status === value).length}</strong>
+                  <span className={`dot ${value}`} /> {label}
                 </button>
-              )}
-            </h2>
-            <ul className="grid">
-              {group.map((mini) => (
-                <li key={mini.id} className={`card ${mini.status}`}>
-                  <button
-                    className="open"
-                    aria-pressed={selectedIds.has(mini.id)}
-                    onClick={(e) =>
-                      e.shiftKey
-                        ? setSelectedIds(selectedIds.symmetricDifference(new Set([mini.id])))
-                        : setEditing(mini)
-                    }
-                  >
-                    {mini.images.length > 0 ? (
-                      <img src={mini.images[0]} alt="" loading="lazy" />
-                    ) : (
-                      <span className="placeholder">No image</span>
-                    )}
-                    <span className="name">{mini.name}</span>
-                    <span className="meta">
-                      {mini.type}, {formatCr(mini.cr)}
-                    </span>
-                    {mini.needed > 1 && (
-                      <span className="meta">
-                        {mini.printed}/{mini.needed} printed, {mini.painted}/{mini.needed} painted
-                      </span>
-                    )}
-                  </button>
-                  <div className="card-footer">
-                    <span className={`dot ${mini.status}`} />
-                    <select
-                      aria-label={`Status of ${mini.name}`}
-                      value={mini.status}
-                      onChange={(e) => changeStatus(mini.id, e.target.value as Status)}
-                    >
-                      {STATUSES.map(({ value, label }) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                    {mini.links.map((link, index) => (
-                      <a key={link} href={link} target="_blank" rel="noreferrer">
-                        {mini.links.length === 1 ? 'STL page' : `STL ${index + 1}`}
-                      </a>
-                    ))}
-                  </div>
-                </li>
               ))}
-              {sort === 'type' && (
-                <li>
-                  <button
-                    className="add-card"
-                    aria-label={`Add ${heading}`}
-                    onClick={() => setEditing({ type: heading })}
-                  >
-                    +
-                  </button>
-                </li>
-              )}
-            </ul>
-          </section>
-        ))}
+            </div>
+
+            <div className="filters">
+              <label className="search">
+                Search
+                <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+              </label>
+              <label>
+                Creature type
+                <select value={type} onChange={(e) => setType(e.target.value)}>
+                  <option value="">Any type</option>
+                  {creatureTypes.map((option) => (
+                    <option key={option}>{option}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Challenge rating
+                <select value={cr} onChange={(e) => setCr(e.target.value)}>
+                  <option value="">Any CR</option>
+                  {CHALLENGE_RATINGS.map((option) => (
+                    <option key={option} value={option}>
+                      {formatCr(option)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Sort by
+                <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+                  <option value="type">Creature type</option>
+                  <option value="cr">Challenge rating</option>
+                  <option value="name">Name</option>
+                </select>
+              </label>
+            </div>
+
+            {groups.size === 0 && (
+              <p className="empty">
+                {minis.length === 0
+                  ? 'No minis yet. Add your first one, including any you still need to find.'
+                  : 'No minis match these filters.'}
+              </p>
+            )}
+
+            {[...groups].map(([heading, group]) => (
+              <section key={heading}>
+                <h2>
+                  {heading} <span>{group.length}</span>
+                  {sort === 'type' && (
+                    <button
+                      aria-label={`Delete creature type ${heading}`}
+                      onClick={() => deleteType(heading)}
+                    >
+                      Delete type
+                    </button>
+                  )}
+                </h2>
+                <ul className="grid">
+                  {group.map((mini) => (
+                    <li key={mini.id} className={`card ${mini.status}`}>
+                      <button
+                        className="open"
+                        aria-pressed={selectedIds.has(mini.id)}
+                        onClick={(e) =>
+                          e.shiftKey
+                            ? setSelectedIds(selectedIds.symmetricDifference(new Set([mini.id])))
+                            : setEditing(mini)
+                        }
+                      >
+                        {mini.images.length > 0 ? (
+                          <img src={mini.images[0]} alt="" loading="lazy" />
+                        ) : (
+                          <span className="placeholder">No image</span>
+                        )}
+                        <span className="name">{mini.name}</span>
+                        <span className="meta">
+                          {mini.type}, {formatCr(mini.cr)}
+                        </span>
+                        {mini.needed > 1 && (
+                          <span className="meta">
+                            {mini.printed}/{mini.needed} printed, {mini.painted}/{mini.needed}{' '}
+                            painted
+                          </span>
+                        )}
+                      </button>
+                      <div className="card-footer">
+                        <span className={`dot ${mini.status}`} />
+                        <select
+                          aria-label={`Status of ${mini.name}`}
+                          value={mini.status}
+                          onChange={(e) => changeStatus(mini.id, e.target.value as Status)}
+                        >
+                          {STATUSES.map(({ value, label }) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                        {mini.links.map((link, index) => (
+                          <a key={link} href={link} target="_blank" rel="noreferrer">
+                            {mini.links.length === 1 ? 'STL page' : `STL ${index + 1}`}
+                          </a>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                  {sort === 'type' && (
+                    <li>
+                      <button
+                        className="add-card"
+                        aria-label={`Add ${heading}`}
+                        onClick={() => setEditing({ type: heading })}
+                      >
+                        +
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              </section>
+            ))}
+          </>
+        )}
       </main>
 
       {editing && (
@@ -333,6 +361,7 @@ export default function App() {
           defaultType={editing.type}
           creatureTypes={creatureTypes}
           onClose={() => setEditing(undefined)}
+          deleteWarning={'id' in editing ? queueWarning(new Set([editing.id])) : ''}
           onSave={saveMini}
           onDelete={deleteMini}
         />
