@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
-import { CHALLENGE_RATINGS, STATUSES, applyStatus, formatCr, syncStatus } from './constants'
+import {
+  CHALLENGE_RATINGS,
+  STATUSES,
+  applyStatus,
+  formatCr,
+  isDeleteKey,
+  syncStatus
+} from './constants'
 import monsters from './monsters.json'
 import { findImages } from './myminifactory'
 import type { Mini, MiniFields, Status } from './types'
@@ -38,12 +45,22 @@ export default function MiniForm({
   const [addingType, setAddingType] = useState(false)
   const [imageLink, setImageLink] = useState('')
   const [selected, setSelected] = useState(0)
+  const [removing, setRemoving] = useState(new Set<number>())
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
+
+  useEffect(() => {
+    if (removing.size === 0) return
+    const removeOnKey = (event: KeyboardEvent) => {
+      if (isDeleteKey(event)) removeSelected()
+    }
+    window.addEventListener('keydown', removeOnKey)
+    return () => window.removeEventListener('keydown', removeOnKey)
+  })
 
   const update = (changes: Partial<MiniFields>) => setFields({ ...fields, ...changes })
 
@@ -138,6 +155,14 @@ export default function MiniForm({
   function replaceImages(newImages: string[]) {
     update({ images: newImages })
     setSelected(0)
+    setRemoving(new Set())
+  }
+
+  function removeSelected() {
+    const count = removing.size
+    if (confirm(`Are you sure you want to remove ${count} ${count === 1 ? 'image' : 'images'}?`)) {
+      replaceImages(images.filter((_, index) => !removing.has(index)))
+    }
   }
 
   return (
@@ -150,18 +175,32 @@ export default function MiniForm({
             {selectedImage ? (
               <>
                 <img src={selectedImage} alt="Selected image" />
-                <div className="image-actions">
-                  <button
-                    type="button"
-                    disabled={selected === 0}
-                    onClick={() => replaceImages([selectedImage, ...otherImages])}
-                  >
-                    {selected === 0 ? 'Cover' : 'Make cover'}
-                  </button>
-                  <button type="button" onClick={() => replaceImages(otherImages)}>
-                    Remove
-                  </button>
-                </div>
+                {removing.size > 0 ? (
+                  <div className="image-actions">
+                    <button type="button" onClick={() => setRemoving(new Set(images.keys()))}>
+                      Select all
+                    </button>
+                    <button type="button" onClick={() => setRemoving(new Set())}>
+                      Cancel
+                    </button>
+                    <button type="button" className="wide" onClick={removeSelected}>
+                      Remove {removing.size} selected
+                    </button>
+                  </div>
+                ) : (
+                  <div className="image-actions">
+                    <button
+                      type="button"
+                      disabled={selected === 0}
+                      onClick={() => replaceImages([selectedImage, ...otherImages])}
+                    >
+                      {selected === 0 ? 'Cover' : 'Make cover'}
+                    </button>
+                    <button type="button" onClick={() => replaceImages(otherImages)}>
+                      Remove
+                    </button>
+                  </div>
+                )}
               </>
             ) : (
               <span className="placeholder">Paste images here</span>
@@ -172,9 +211,14 @@ export default function MiniForm({
                   <button
                     key={index}
                     type="button"
+                    className={removing.has(index) ? 'checked' : undefined}
                     aria-label={index === 0 ? 'Show cover image' : `Show image ${index + 1}`}
                     aria-pressed={index === selected}
-                    onClick={() => setSelected(index)}
+                    onClick={(e) =>
+                      e.shiftKey
+                        ? setRemoving(removing.symmetricDifference(new Set([index])))
+                        : setSelected(index)
+                    }
                   >
                     <img src={image} alt="" />
                   </button>

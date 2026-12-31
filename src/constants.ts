@@ -37,6 +37,10 @@ export function formatCr(cr: number | null): string {
   return cr > 0 && cr < 1 ? `CR 1/${1 / cr}` : `CR ${cr}`
 }
 
+/** Whether a key press should delete the selection. The Mac delete key is Backspace. */
+export const isDeleteKey = ({ key, target }: KeyboardEvent) =>
+  (key === 'Delete' || key === 'Backspace') && !(target instanceof HTMLInputElement)
+
 /** Sets the counts to match a chosen status. Partial counts are kept if the status allows them. */
 export function applyStatus<T extends MiniFields>(mini: T, status: Status): T {
   const { needed } = mini

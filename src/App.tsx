@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import ApiKeyForm from './ApiKeyForm'
-import { CHALLENGE_RATINGS, STATUSES, applyStatus, formatCr } from './constants'
+import { CHALLENGE_RATINGS, STATUSES, applyStatus, formatCr, isDeleteKey } from './constants'
 import { canSaveToFile, type Database } from './database'
 import MiniForm from './MiniForm'
 import Start from './Start'
@@ -32,6 +32,7 @@ export default function App() {
   const [type, setType] = useState('')
   const [cr, setCr] = useState('')
   const [sort, setSort] = useState<SortKey>('type')
+  const [selectedIds, setSelectedIds] = useState(new Set<string>())
 
   useEffect(() => {
     if (!database) return
@@ -41,6 +42,15 @@ export default function App() {
     window.addEventListener('beforeunload', warnAboutUnsavedChanges)
     return () => window.removeEventListener('beforeunload', warnAboutUnsavedChanges)
   }, [database])
+
+  useEffect(() => {
+    if (selectedIds.size === 0 || editing || editingKey) return
+    const deleteOnKey = (event: KeyboardEvent) => {
+      if (isDeleteKey(event)) deleteSelected()
+    }
+    window.addEventListener('keydown', deleteOnKey)
+    return () => window.removeEventListener('keydown', deleteOnKey)
+  })
 
   if (!database) {
     return (
@@ -87,6 +97,19 @@ export default function App() {
     setEditing(undefined)
   }
 
+  function deleteSelected() {
+    const count = selectedIds.size
+    if (!confirm(`Are you sure you want to delete ${count} ${count === 1 ? 'mini' : 'minis'}?`)) {
+      return
+    }
+    change((current) => ({
+      ...current,
+      minis: current.minis.filter((mini) => !selectedIds.has(mini.id))
+    }))
+      .then(() => setSelectedIds(new Set()))
+      .catch((err: Error) => setError(err.message))
+  }
+
   function deleteType(name: string) {
     const count = minis.filter((mini) => mini.type === name).length
     if (count > 0) {
@@ -112,6 +135,12 @@ export default function App() {
   )
   const visible = matching.filter((mini) => !status || mini.status === status).sort(SORTS[sort])
 
+  // Deselect minis once they are hidden, so they cannot be deleted unseen
+  const visibleSelected = visible.filter((mini) => selectedIds.has(mini.id))
+  if (visibleSelected.length < selectedIds.size) {
+    setSelectedIds(new Set(visibleSelected.map((mini) => mini.id)))
+  }
+
   const groups = new Map<string, Mini[]>()
   if (sort === 'type' && !search && !status && !cr) {
     // Show empty types too, so each one has an add card
@@ -126,22 +155,33 @@ export default function App() {
     <>
       <header>
         <h1>Mini Catalogue</h1>
-        <div className="header-actions">
-          {!canSaveToFile && (
-            <button
-              onClick={() => {
-                database.download()
-                setCatalogue({ ...database.catalogue })
-              }}
-            >
-              {database.hasUnsavedChanges ? 'Download changes' : 'Download'}
+        {selectedIds.size > 0 ? (
+          <div className="header-actions">
+            <span role="status">{selectedIds.size} selected</span>
+            <button onClick={() => setSelectedIds(new Set(visible.map((mini) => mini.id)))}>
+              Select all
             </button>
-          )}
-          <button onClick={() => setEditingKey(true)}>API key</button>
-          <button className="primary" onClick={() => setEditing({ type: '' })}>
-            Add mini
-          </button>
-        </div>
+            <button onClick={deleteSelected}>Delete</button>
+            <button onClick={() => setSelectedIds(new Set())}>Cancel</button>
+          </div>
+        ) : (
+          <div className="header-actions">
+            {!canSaveToFile && (
+              <button
+                onClick={() => {
+                  database.download()
+                  setCatalogue({ ...database.catalogue })
+                }}
+              >
+                {database.hasUnsavedChanges ? 'Download changes' : 'Download'}
+              </button>
+            )}
+            <button onClick={() => setEditingKey(true)}>API key</button>
+            <button className="primary" onClick={() => setEditing({ type: '' })}>
+              Add mini
+            </button>
+          </div>
+        )}
       </header>
 
       <main>
@@ -226,7 +266,15 @@ export default function App() {
             <ul className="grid">
               {group.map((mini) => (
                 <li key={mini.id} className={`card ${mini.status}`}>
-                  <button className="open" onClick={() => setEditing(mini)}>
+                  <button
+                    className="open"
+                    aria-pressed={selectedIds.has(mini.id)}
+                    onClick={(e) =>
+                      e.shiftKey
+                        ? setSelectedIds(selectedIds.symmetricDifference(new Set([mini.id])))
+                        : setEditing(mini)
+                    }
+                  >
                     {mini.images.length > 0 ? (
                       <img src={mini.images[0]} alt="" loading="lazy" />
                     ) : (
