@@ -43,6 +43,16 @@ Choosing a status, in the form or on the card, updates the counts to match.
 
 Shift-click cards to select them, then click Delete or press the Delete key. "Select all" selects every card that matches the search and filters. Cards hidden by a search or filter change are deselected.
 
+### Plan prints
+
+Click "Print queue" to plan what to print, one build plate at a time. Add minis to a plate with a quantity for each, and use the arrows to change the print order. A plate warns you if it would print more than you need, counting the plates before it.
+
+"Mark as completed" adds the quantities to each mini's printed count and moves the plate to Completed. Undo takes them off again and puts the plate first in the queue.
+
+In Chrome and Edge on a computer, a plate can also point to its STL or sliced file. "Choose file" picks it, and "Show file" opens a file chooser in its folder. The catalogue only stores the file's name. Its location is kept in your browser, so choose the file again on another computer or browser.
+
+Deleting a mini removes it from queued plates. Completed plates keep it as a record.
+
 ### Links and images
 
 A mini can have several links and images. The cover is the image shown in the catalogue. To add images:

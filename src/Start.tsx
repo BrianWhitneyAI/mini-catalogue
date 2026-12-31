@@ -3,7 +3,7 @@ import {
   Database,
   canSaveToFile,
   createFile,
-  lastHandle,
+  getHandle,
   newCatalogue,
   openHandle,
   pickFile
@@ -16,7 +16,7 @@ export default function Start({ onOpen }: { onOpen: (database: Database) => void
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (canSaveToFile) lastHandle().then(setLast, () => {})
+    if (canSaveToFile) getHandle('last').then(setLast, () => {})
   }, [])
 
   async function open(action: () => Promise<Database>) {
